@@ -90,5 +90,3 @@ async def order_limit(request: Request, limit: int, my_repo: OrderRepository = D
 async def update(request: Request, order_id: int, data: UpdateStatus, my_repo: OrderRepository = Depends(get_repo)):
         success = await my_repo.update_status(order_id, data.status)
         return {'success': success}
-if __name__ == '__main__':
-        uvicorn.run(app, host="127.0.0.1", port=8000)
