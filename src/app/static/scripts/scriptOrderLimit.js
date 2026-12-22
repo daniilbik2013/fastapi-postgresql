@@ -1,8 +1,6 @@
 async function LoadOrder(limit = null) {
     const container = document.querySelector
     ('#orders-container');
-    container.innerHTML = "<p style='color: black
-    ;'>Loading...</p>";
 
     try {
         const url = limit ? `/order/limit

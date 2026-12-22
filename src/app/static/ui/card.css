@@ -1,0 +1,70 @@
+.cards-order {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    margin-top: 20px;
+}
+.card-order {
+    background: white;
+    border-radius: 20px;
+    text-decoration: none;
+    width: 85%;
+    padding: 12px;
+    gap: 10px;
+    box-shadow: 2px 4px 18px rgba(0, 0, 0, 0.6);
+    transition: 0.3s;
+    cursor: pointer;
+    text-decoration: none;
+}
+.card-order-owner {
+    font-size: 10px;
+    color: black;
+    margin: 0;
+    text-decoration: none;
+    font-weight: 500;
+}
+.card-order-title {
+    font-size: 16px;
+    color: black;
+    font-weight: 500;
+    margin-top: 10px;
+    text-decoration: none;
+}
+.cards {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin-left: 6px;
+    gap: 12px;
+    margin-top: 20px;
+}
+.card {
+    background: white;
+    border-radius: 5px;
+    text-decoration: none;
+    padding: 10px;
+    gap: 10px;
+    width: 90%;
+    transition: 0.1s;
+    cursor: pointer;
+}
+.card:active {
+    transform: scale(0.95);
+}
+.card-name {
+    color: black;
+    font-family: 'Open Sans';
+    margin: 0;
+    font-size: 23px;
+    user-select: none;
+}
+.card-description {
+    color: black;
+    user-select: none;
+    font-family: 'Open Sans';
+    margin-top: 10px;
+    font-size: 16px;
+}

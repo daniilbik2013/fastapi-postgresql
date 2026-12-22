@@ -1,0 +1,50 @@
+body {
+    background: #000;
+    height: 100vh;
+    font-family: 'Open Sans';
+    padding-bottom: 100px;
+}
+.texthello {
+    text-align: center;
+    font-size: 28px;
+    user-select: none;
+    color: white;
+    margin-top: 20px;
+}
+.icon-text {
+    display: flex;
+    flex-direction: row;
+    gap: 10px;
+}
+img {
+    width: 30px;
+    height: 15px;
+    height: auto;
+}
+.modals {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
+}
+.modal {
+    display: none;
+    flex-direction: column;
+    background: white;
+    border-radius: 5px;
+    padding: 12px;
+    width: 90%;
+    gap: 5px;
+}
+.modal.active {
+    display: flex;
+}
+.modal-text {
+    text-decoration: none;
+    font-size: 18px;
+    font-family: 'Open Sans';
+    color: black;
+    margin: 0;
+    user-select: none;
+}

@@ -1,0 +1,33 @@
+.button_tg {
+    background: #2b6dff;
+    border: none;
+    border-radius: 50%;
+    color: white;
+    width: 50px;
+    height: 50px;
+    font-size: 19px;
+    position: fixed;
+    box-shadow: 7px 12px 32px rgba(30, 144, 255, 0.8);
+    z-index: 3000;
+    padding: 3px 3px;
+    bottom: 20px;
+    right: 20px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    transition: 0.3s;
+    animation: pulse 2s infinite ease-in-out;
+    text-decoration: none;
+}
+@keyframes pulse {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.07);
+  }
+  100% {
+    transform: scale(1);
+  }
+}

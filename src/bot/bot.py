@@ -1,116 +1,121 @@
-import telebot
-import psycopg
-import logging
-from .db.database import OrderRepository
-from dotenv import load_dotenv
+import asyncio
 import os
-from .keyboards.keyboards import main, main_menu, menu_back
-
-logging.basicConfig(
-level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
-logger = logging.getLogger(__name__)
+import re
+from aiogram import Bot, Dispatcher, F
+from aiogram.filters import Command
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
+from aiogram.types import Message, CallbackQuery, FSInputFile
+from dotenv import load_dotenv
+from src.db import OrderRepository
+from src.bot.keyboards.keyboards import admin_menu, main_menu, menu_back
+from src.db.core.db_config import async_session
+from src.main_configs.logger import logger
 
 load_dotenv()
 
-repo = OrderRepository()
+TOKEN = os.getenv("TOKEN_TELEGRAM")
+ADMIN_ID = int(os.getenv("ADMIN_ID", 0))
 
-token = os.getenv('TOKEN_TELEGRAM')
-bot = telebot.TeleBot(token)
-admin_id =int(os.getenv('TELEGRAM_ID'))
-user_data = {}
+bot = Bot(token=TOKEN)
+dp = Dispatcher()
 
-@bot.message_handler(commands=['start'])
-def start(m):
-    status = repo.check_Register(m.from_user.id)
-    is_admin = (m.chat.id == admin_id)
-    caption = 'Bot for leads and sending applications taking them into account in your personal web account.You can order such a bot from @duovss'
-    markup = main() if (is_admin or status == 1) else main_menu()
+class OrderForm(StatesGroup):
+    name = State()
+    phone = State()
+    title = State()
+    description = State()
+
+@dp.message(Command("start"))
+async def cmd_start(message: Message, state: FSMContext):
+    await state.clear()
+    is_admin = message.chat.id == ADMIN_ID
+    caption = "AstroWeb - Telegram ассистент нашей команды специализирующуюся на разработке высоконагруженных веб сайтов и приложений"
+    markup = admin_menu() if is_admin else main_menu()
+    
     try:
-            with open('src/bot/icons/horizontalweb.jpeg', 'rb') as photo:
-                bot.send_photo(m.chat.id, photo=photo, caption=caption, reply_markup=markup)
+        photo = FSInputFile("src/bot/icons/logo.jpg")
+        await message.answer_photo(photo=photo, caption=caption, reply_markup=markup)
     except FileNotFoundError:
-            bot.send_message(m.chat.id, caption, reply_markup=markup)
- 
-@bot.callback_query_handler(func=lambda c: True)
-def call(c):
-	if c.data == 'what':
-		bot.send_message(c.message.chat.id, 'This is a system for recording applications or leads with a personal web account for accounting.', reply_markup=main_menu())
-	elif c.data == 'back':
-		bot.delete_message(c.message.chat.id, c.message.message_id)
-		status = repo.check_Register(c.message.from_user.id)
-		is_admin = (c.message.chat.id == admin_id)
-		text = 'Bot for leads and sending applications taking them into account in your personal web account.You can order such a bot from @duovss'
-		markup = main() if (is_admin or status == 1) else main_menu()
-		try:
-		          	with open('src/bot/icons/horizontalweb.jpeg', 'rb') as photo:
-		          		bot.send_photo(c.message.chat.id, photo=photo, caption=text, reply_markup=markup)
-		except FileNotFoundError:
-			bot.send_message(c.message.chat.id, text, reply_markup=markup)
-	elif c.data == 'send':
-		chat_id = c.message.chat.id
-		
-		user_data[chat_id] = {}
-		
-		bot.answer_callback_query(c.id)
-		msg = bot.send_message(chat_id, 'Lets fill out the form to submit an application.\n *Step 1 / 4.*\nSend your name in the chat Or click the "Back" button. Maximum length: 28 characters', reply_markup=menu_back(), parse_mode='Markdown')
-		bot.register_next_step_handler(msg, process_name)
-def process_name(m):
-    chat_id = m.chat.id
-    if len(m.text) > 28:
-        msg = bot.send_message(chat_id, 'Max 28 chars. Try again:', reply_markup=menu_back())
-        bot.register_next_step_handler(msg, process_name)
+        await message.answer(caption, reply_markup=markup)
+        logger.warning("Логотип не загрузился")
+
+@dp.callback_query()
+async def call(callback: CallbackQuery, state: FSMContext):
+    data = callback.data
+    
+    if data == "what":
+        await callback.message.answer("В данном боте от AstroWeb вы можете отправить свой заказ с ТЗ. После отправки с вами свяжутся для обсуждения бюджета, стека, сроков и детального описания", reply_markup=main_menu())
+        await callback.answer()
+    
+    elif data == "back":
+        await callback.message.delete()
+        is_admin = callback.message.chat.id == ADMIN_ID
+        markup = admin_menu() if is_admin else main_menu()
+        await message.answer("AstroWeb - Telegram ассистент нашей команды специализирующуюся на разработке высоконагруженных веб сайтов и приложений", reply_markup=markup)
+    
+    elif data == "send":
+        await state.set_state(OrderForm.name)
+        await callback.message.answer("Шаг 1 из 4. Отправь свое имя в пределах 30 символов", reply_markup=menu_back())
+        await callback.answer()
+
+@dp.message(OrderForm.name)
+async def process_name(message: Message, state: FSMContext):
+    if not message.text or len(message.text) > 30:
+        await message.answer("Имя должно быть не более 30 символов и не быть пустым")
         return
-    user_data[chat_id]['name'] = m.text
-    msg = bot.send_message(chat_id, 'Step 2 / 4. Send your phone number:', reply_markup=menu_back())
-    bot.register_next_step_handler(msg, process_phone)
+    await state.update_data(name=message.text)
+    await state.set_state(OrderForm.phone)
+    await message.answer("Шаг 2 из 4. Отправь свой номер телефона в пределах 20 символов. Пример 8 999 999 99 99")
 
-def process_phone(m):
-    chat_id = m.chat.id
-    if len(m.text) > 20:
-        msg = bot.send_message(chat_id, 'Max 20 chars. Try again:', reply_markup=menu_back())
-        bot.register_next_step_handler(msg, process_phone)
+@dp.message(OrderForm.phone)
+async def process_phone(message: Message, state: FSMContext):
+    clean_phone = re.sub(r"[^\d+]", "", message.text or "")
+    if not clean_phone or len(clean_phone) > 20:
+        await message.answer("Номер телефона должен содержать не более 20 символов и не должен быть пустым")
         return
-    user_data[chat_id]['phone'] = m.text
-    msg = bot.send_message(chat_id, 'Step 3 / 4. Send the short name of the order:', reply_markup=menu_back())
-    bot.register_next_step_handler(msg, process_title)
+    await state.update_data(phone=clean_phone)
+    await state.set_state(OrderForm.title)
+    await message.answer("Шаг 3 из 4. Отправь краткое название заказа в пределах 80 символов")
 
-def process_title(m):
-    chat_id = m.chat.id
-    if len(m.text) > 100:
-        msg = bot.send_message(chat_id, 'Max 100 chars. Try again:', reply_markup=menu_back())
-        bot.register_next_step_handler(msg, process_title)
+@dp.message(OrderForm.title)
+async def process_title(message: Message, state: FSMContext):
+    if not message.text or len(message.text) > 80:
+        await message.answer("Название заказа должно содержать не более 80 символов и не должно быть пустым")
         return
-    user_data[chat_id]['title'] = m.text
-    msg = bot.send_message(chat_id, 'Step 4 / 4. Send a description: Max length: 420 chars', reply_markup=menu_back())
-    bot.register_next_step_handler(msg, process_description)
+    await state.update_data(title=message.text)
+    await state.set_state(OrderForm.description)
+    await message.answer("Шаг 4 из 4. Отправь описание заказа в пределах 500 символов")
 
-def process_description(m):
-    chat_id = m.chat.id
-    if len(m.text) > 420:
-        msg = bot.send_message(chat_id, 'Max 420 chars. Try again:', reply_markup=menu_back())
-        bot.register_next_step_handler(msg, process_description)
+@dp.message(OrderForm.description)
+async def process_decsription(message: Message, state: FSMContext):
+    if not message.text or len(message.text) > 500:
+        await message.answer("Описание заказа должно содержать не более 500 символов и не должно быть пустым")
         return
-    user_data[chat_id]['description'] = m.text
-    get_result(m)
+    await state.update_data(description=message.text)
+    
+    data = await state.get_data()
+    chat_id = message.chat.id
+    username = message.from_user.username or "Без username"
+    async with async_session() as session:
+        repo = OrderRepository(session)
+        create_order = await repo.create_order(
+            name=data["name"],
+            number=data["phone"],
+            username=username,
+            title=data["title"],
+            description=data["description"]
+        )
+    if create_order is True:
+        await message.answer("Спасибо, заказ улетел в студию. Ждите пока с вами свяжутся")
+        await bot.send_message(ADMIN_ID, f"Новый заказ.\nТелефон: {data['phone']}\ntelegram: @{username}")
+    else:
+        await message.answer("Произошла ошибка с отправкой заказа. Попробуйте позже", reply_markup=main_menu())
+    await state.clear()
 
-def get_result(m):
-    chat_id = m.chat.id
-    data = user_data.get(chat_id)
-    if not data:
-        bot.send_message(chat_id, 'Error. Try again.', reply_markup=menu_back())
-        return
-
-    name = data.get('name')
-    phone = data.get('phone')
-    title = data.get('title')
-    description = data.get('description')
-    username = m.from_user.username or 'No username'
-    success = repo.add_order(chat_id, name, username, phone, title, description)
-    if success:
-    	bot.send_message(chat_id, 'Request saved!', reply_markup=menu_back())
-    	bot.send_message(admin_id, f'New request! Sender: @{username}')
-
-    del user_data[chat_id]
+async def main():
+    await dp.start_polling(bot)
 
 if __name__ == '__main__':
-	bot.infinity_polling()
+    logger.info("Бот удачно запущен")
+    asyncio.run(main())
